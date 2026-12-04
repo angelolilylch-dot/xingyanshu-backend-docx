@@ -345,7 +345,7 @@ IP 入库只可查询 `IP_TYPE`、`RIGHT_HOLDER_TYPE`、`APPLICABLE_PRODUCT_TYPE
 
 | 方法 | 路径 | 请求字段 | 返回字段 | 规则 |
 | --- | --- | --- | --- | --- |
-| POST | `/consumer/auth/sms/send` | `mobile` | `expiresIn`；测试环境另有 `mockCode` | 同手机号 60 秒限发、同 IP 每小时限次；不透露是否已注册 |
+| POST | `/consumer/auth/sms/send` | `mobile` | `expiresIn`；仅未配置真实 Provider 的测试进程才另有 `mockCode` | 同手机号 60 秒限发、同 IP 每小时限次；依赖故障返回 `503 SMS_UNAVAILABLE`，腾讯手机号日上限返回 `429 SMS_PHONE_DAILY_LIMITED`，均不透露是否已注册 |
 | POST | `/consumer/auth/login` | `mobile`、`smsCode`、`agreementAccepted=true`、`agreementVersion` | `accessToken`、`refreshToken`、`consumer`、`registered` | 自动注册或登录；首次与每次登录均记录协议同意版本和时间；Cookie 购物车合并待 API-H5-02 |
 | POST | `/consumer/auth/refresh` | `refreshToken` | 新 Token | 轮换刷新令牌 |
 | POST | `/consumer/auth/logout` | 无 | 空对象 | 注销会话 |
@@ -355,7 +355,7 @@ IP 入库只可查询 `IP_TYPE`、`RIGHT_HOLDER_TYPE`、`APPLICABLE_PRODUCT_TYPE
 
 | 方法 | 路径 | 请求字段 | 返回字段 | 规则 |
 | --- | --- | --- | --- | --- |
-| POST | `/creator/auth/sms/send` | `mobile` | `expiresIn`；测试环境另有 `mockCode` | 创作者注册验证码；当前为 Mock |
+| POST | `/creator/auth/sms/send` | `mobile` | `expiresIn`；仅未配置真实 Provider 的测试进程才另有 `mockCode` | 创作者注册验证码；已接入腾讯云短信，发送失败返回 `SMS_UNAVAILABLE` |
 | POST | `/creator/auth/register` | `mobile`、`password`、`smsCode`、`displayName` | 创作者会话、创作者档案、实名状态 | 注册后初始为个人未认证；主体类型在实名时提交 |
 | POST | `/creator/identity-verifications` | `subjectType`、`legalName`、`credentialType`、`credentialNo` | `verificationNo`、`identityStatus`；企业/工作室另返回 `authorizationLetterDraftFileId`、`fileName`、`downloadUrl`、`expiresAt` | 服务端保存实名资料并调用 Mock 实名适配器；企业/工作室通过后自动生成一份仅本人可下载的 Word 委托书草稿，不等同签署留存文件 |
 | GET | `/creator/identity-verifications/latest` | 无 | 实名状态、结果摘要、第三方结果编号、可执行动作 | 不返回证件完整值 |
