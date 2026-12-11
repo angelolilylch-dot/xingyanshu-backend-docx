@@ -65,7 +65,7 @@ paths:
     post: {tags: [删除审批], summary: 提交删除审批, parameters: [{$ref: '#/components/parameters/Id'}], requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/DeletionDecision'}}}}, responses: {'200': {$ref: '#/components/responses/Envelope'}}}
   /avatar/exports:
     get: {tags: [导出], summary: 查询导出任务, responses: {'200': {$ref: '#/components/responses/Envelope'}}}
-    post: {tags: [导出], summary: 创建导出任务, requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ExportRequest'}}}}, responses: {'201': {$ref: '#/components/responses/Envelope'}}}
+    post: {tags: [导出], summary: 创建导出任务, description: "平台管理员创建 ARCHIVE_PACKAGE 时，cityOrgId 与 purposeCode 均为必填；cityOrgId 必须是启用的 CITY 组织，purposeCode 当前固定为 COMPLIANCE（合规审计）。归档包不传 collectionSessionId 或 reasonCode。城市运营者只可创建 PROGRESS_LIST，服务端以其登录组织确定城市范围。", requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ExportRequest'}}}}, responses: {'201': {$ref: '#/components/responses/Envelope'}, '400': {$ref: '#/components/responses/Envelope'}, '403': {$ref: '#/components/responses/Envelope'}}}
   /avatar/exports/{id}:
     get: {tags: [导出], summary: 查询导出任务详情, parameters: [{$ref: '#/components/parameters/Id'}], responses: {'200': {$ref: '#/components/responses/Envelope'}}}
   /avatar/exports/{id}/download:
@@ -92,4 +92,4 @@ components:
     QualityQueue: {type: object, required: [reviewType, reasonCode], properties: {reviewType: {type: string, enum: [SAMPLE, RISK]}, reasonCode: {type: string}, reason: {type: string}}}
     QualityDecision: {type: object, required: [version, decision], properties: {version: {type: integer}, decision: {type: string, enum: [PASSED, REJECTED, RESHOOT_REQUIRED]}, reasonCode: {type: string}, reason: {type: string}}}
     DeletionDecision: {type: object, required: [decision], properties: {decision: {type: string, enum: [APPROVED, REJECTED, RETENTION_EXCEPTION]}, retentionExceptionCode: {type: string}, reason: {type: string}}}
-    ExportRequest: {type: object, required: [exportType], properties: {exportType: {type: string, enum: [PROGRESS_LIST, ARCHIVE_PACKAGE]}, cityOrgId: {type: string}, purposeCode: {type: string}, profileIds: {type: array, items: {type: string}}}}
+    ExportRequest: {type: object, required: [exportType], properties: {exportType: {type: string, enum: [PROGRESS_LIST, ARCHIVE_PACKAGE]}, cityOrgId: {type: string, description: "平台管理员创建归档包时必填；从 GET /admin/orgs/options 返回的 orgType=CITY 项中选择"}, purposeCode: {type: string, enum: [COMPLIANCE], description: "仅 ARCHIVE_PACKAGE 必填，固定为合规审计；不得使用自由输入"}, profileIds: {type: array, description: "可选。未传时导出所选城市全部已归档且有已确认素材的档案", items: {type: string}}}}

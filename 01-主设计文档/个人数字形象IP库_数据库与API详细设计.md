@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | `avatar_roster_batch` | `batch_no`、`city_org_id`、`city_code`、`source_file_name`、`source_file_hash`、`total_count`、`success_count`、`failed_count`、`imported_by`、`imported_at` | `batch_no` 唯一；索引 `(city_org_id, created_at)`；状态：`IMPORTING/COMPLETED/PARTIAL_FAILED/FAILED`。`error_summary_json` 仅存概要。 |
 | `avatar_roster_import_error` | `roster_batch_id`、`row_no`、`error_code`、`error_message` | 每个失败行一条受控错误明细；仅同城市运营者可下载为 XLSX 回执，不保存原始单元格内容。 |
-| `avatar_roster_member` | `roster_batch_id`、`city_org_id`、`city_code`、`person_no`、`person_type`、`name_cipher`、`name_hash`、`id_number_cipher`、`id_number_hash`、`id_number_last4`、`mobile_cipher`、`mobile_hash`、`mobile_masked`、`gender`、`identity_provider_code`、`identity_provider_request_no`、`identity_response_digest`、`identity_verified_at`、`bound_account_id`、`registration_status`、`profile_id` | `person_no` 唯一；活跃记录在同城市内 `(city_org_id, mobile_hash)` 唯一。名单先加密入库为 `PENDING_IDENTITY`，后台手动触发腾讯云 `PhoneVerification` 三要素核验，结果为 `0` 后转为 `ACTIVE`；跨城市同手机号不自动绑定，转平台人工处理。 |
+| `avatar_roster_member` | `roster_batch_id`、`city_org_id`、`city_code`、`person_no`、`person_type`、`name_cipher`、`name_hash`、`id_number_cipher`、`id_number_hash`、`id_number_last4`、`mobile_cipher`、`mobile_hash`、`mobile_masked`、`gender`、`identity_provider_code`、`identity_provider_request_no`、`identity_response_digest`、`identity_verified_at`、`bound_account_id`、`registration_status`、`profile_id` | `person_no` 唯一；活跃记录在同城市内 `(city_org_id, mobile_hash)` 唯一。名单先加密入库为 `PENDING_IDENTITY`，后台手动触发腾讯云 `IdCardVerification` 姓名、身份证号二要素核验，结果为 `0` 后转为 `ACTIVE`；手机号不参与该上游核验，跨城市同手机号不自动绑定，转平台人工处理。 |
 | `avatar_sms_notification` | `notification_no`、`roster_member_id`、`mobile_hash`、`template_code`、`send_channel`、`send_status`、`provider_request_no`、`sent_at`、`retry_count`、`expire_at` | `notification_no` 唯一；发送内容仅含建档提醒与入口，不写实名或素材信息；索引 `(roster_member_id, created_at)`、`(mobile_hash, created_at)`。状态：`PENDING/SENT/DELIVERED/FAILED/CANCELLED`。 |
 | `avatar_city_registration_config` | `city_org_id`、`city_code`、`support_contact_name`、`support_phone_cipher`、`support_phone_masked`、`updated_by` | 每城市一条当前有效配置；`city_org_id` 唯一；H5 仅返回脱敏联系电话与平台统一的保存期限说明。 |
 | `avatar_registration_qrcode` | `qrcode_no`、`city_registration_config_id`、`city_org_id`、`city_code`、`code_hash`、`status`、`expires_at`、`scan_count`、`created_by` | `qrcode_no`、`code_hash` 唯一；城市长期通用码，默认 `expires_at=NULL`；二维码仅携带随机短码，不携带姓名、手机号或身份证信息；同城市同一时刻仅一条 `ACTIVE`；状态：`ACTIVE/PAUSED/REVOKED`，轮换后旧码撤销。 |
@@ -62,16 +62,16 @@
 | `avatar_quality_review` | `review_no`、`profile_id`、`collection_session_id`、`asset_id`、`review_type`、`review_result`、`reason_code`、`reason`、`reviewer_type`、`reviewer_id`、`reviewed_at` | `review_no` 唯一；自动审核可多条，人工终审每采集会话仅一条有效记录；结果：`PASSED/REJECTED/RESHOOT_REQUIRED`。 |
 | `avatar_deletion_request` | `request_no`、`profile_id`、`account_id`、`request_reason`、`requested_at`、`decision`、`retention_exception_code`、`approved_by`、`approved_at`、`purged_at` | `request_no` 唯一；同一档案仅一张进行中申请；状态：`PENDING/APPROVED/REJECTED/PROCESSING/COMPLETED`；若依法保留，必须写入例外原因和截止时间。 |
 | `avatar_access_audit` | `audit_no`、`actor_type`、`actor_id`、`actor_role`、`action`、`object_type`、`object_id`、`purpose_code`、`result`、`request_id`、`client_ip_hash`、`device_hash`、`created_at` | `audit_no` 唯一；索引 `(object_type, object_id, created_at)`、`(actor_id, created_at)`；必须记录素材预览、签名 URL 签发、实名结果查看、删除与审核操作。 |
-| `avatar_export_job` | `job_no`、`export_type`、`requester_id`、`requester_role`、`city_org_id`、`purpose_code`、`filter_snapshot_json`、`file_key_cipher`、`file_hash`、`encryption_key_reference`、`password_cipher`、`password_revealed_at`、`replaces_export_job_id`、`invalidated_at` | 导出类型：`PROGRESS_LIST/ARCHIVE_PACKAGE`。城市运营者只能创建本城市 `PROGRESS_LIST`；`ARCHIVE_PACKAGE` 仅平台管理员且用途必填。归档包使用 AES-256 加密 ZIP，密码仅保存密文，首次展示即写入 `password_revealed_at`，不允许再次读取。重生成时旧任务转 `REVOKED`、旧下载立即失效，新任务独立生成密码。 |
+| `avatar_export_job` | `job_no`、`export_type`、`requester_id`、`requester_role`、`city_org_id`、`purpose_code`、`filter_snapshot_json`、`file_key_cipher`、`file_hash`、`encryption_key_reference`、`password_cipher`、`password_revealed_at`、`replaces_export_job_id`、`invalidated_at` | 导出类型：`PROGRESS_LIST/ARCHIVE_PACKAGE`。城市运营者只能创建本城市 `PROGRESS_LIST`；`ARCHIVE_PACKAGE` 仅平台管理员创建，必须指定已启用的城市组织，且用途固定为 `COMPLIANCE`（合规审计）。归档包不使用采集会话或人工处理原因码。归档包使用 AES-256 加密 ZIP，密码仅保存密文，首次展示即写入 `password_revealed_at`，不允许再次读取。重生成时旧任务转 `REVOKED`、旧下载立即失效，新任务独立生成密码。 |
 | `avatar_export_item` | `export_job_id`、`profile_id`、`include_status`、`masked_snapshot_json`、`skip_reason_code` | 逐档案记录导出范围、脱敏快照和跳过原因；城市进度清单不包含姓名、手机号、实名结果或原始素材。 |
 
 ## 3. 关键逻辑约束
 
-1. 扫通用二维码不创建账户、不改变名单状态；后台导入名单做格式与重复校验并加密入库，运营人员手动触发批次实名核验。`INACTIVE` 名单的资料更正不通过导入：城市运营者在名单列表选择该记录，读取受控详情后修改姓名、身份证号、手机号、性别。保存采用乐观锁，清除旧实名回执并将原记录重置为 `PENDING_IDENTITY`；必须在该记录所属的原导入批次重新完成三要素核验。`PENDING_IDENTITY/ACTIVE` 不提供修改入口。H5 短信登录后提交姓名、性别，后端以姓名 + 登录手机号 + 性别与同一城市实名核验通过的名单三项一致后创建/绑定 `avatar_h5_account`。任何一项不一致均返回统一拒绝结果和城市运营方完整联系电话，不暴露其他人员资料。
+1. 扫通用二维码不创建账户、不改变名单状态；后台导入名单做格式与重复校验并加密入库，运营人员手动触发批次实名核验。`INACTIVE` 名单的资料更正不通过导入：城市运营者在名单列表选择该记录，读取受控详情后修改姓名、身份证号、手机号、性别。保存采用乐观锁，清除旧实名回执并将原记录重置为 `PENDING_IDENTITY`；必须在该记录所属的原导入批次重新完成姓名、身份证号二要素核验。`PENDING_IDENTITY/ACTIVE` 不提供修改入口。H5 短信登录后提交姓名、性别，后端以姓名 + 登录手机号 + 性别与同一城市实名核验通过的名单三项一致后创建/绑定 `avatar_h5_account`。任何一项不一致均返回统一拒绝结果和城市运营方完整联系电话，不暴露其他人员资料。
 
 ### 3.1 腾讯云实名服务配置
 
-- 名单三要素核验使用 `PhoneVerification`：`avatar.roster_identity_provider=tencent_phone_verification`，仅由后台“立即执行实名核验”按钮触发，默认 `verify_mode="0"`（简版）；改为 `"1"` 才会返回不一致细分原因，计费以腾讯云规则为准。
+- 名单实名核验使用 `IdCardVerification`：`avatar.roster_identity_provider=tencent_id_card_verification`，仅由后台“立即执行实名核验”按钮触发；请求仅含姓名、身份证号，结果 `0` 表示两者一致。手机号不传给该服务，计费以腾讯云规则为准。
 - H5 采集提交后的人脸本人一致性核验使用 `ImageRecognitionV2`，由自动质检 Worker 执行，不提供后台人工触发入口。
 - 环境变量共 6 个：`XINGYANSHU_FACEID_PROVIDER`、`XINGYANSHU_FACEID_SECRET_ID`、`XINGYANSHU_FACEID_SECRET_KEY`、`XINGYANSHU_FACEID_RSA_PUBLIC_KEY`、`XINGYANSHU_ROSTER_IDV_SECRET_ID`、`XINGYANSHU_ROSTER_IDV_SECRET_KEY`。两类腾讯云调用可复用同一对 SecretId/SecretKey 的值，但不得写入 YAML、Git、日志或接口响应。
 2. 同一名单人员只能绑定一个有效 `avatar_h5_account`；同一账户不得自动跨城市绑定，跨城市冲突返回 `AVATAR_ROSTER_CITY_CONFLICT`。
@@ -81,7 +81,7 @@
 6. 每一采集版本必须完整拥有 8 个合格照片槽位和 1 个合格朗读视频，才允许提交；体型资料可空。
 7. `ARCHIVED` 只在全部异步任务成功且质量审核通过时产生；审核驳回转 `RESHOOT_REQUIRED`，旧素材按保留策略隔离，不能被运营者访问。
 8. 人工质检仅平台管理员可创建、预览和决定。预览令牌绑定管理员与单个素材，Redis 保存 5 分钟且使用一次即失效；不下发对象存储永久或预签名地址。
-9. 人工质检 `REJECTED` 时，旧名单转为 `INACTIVE/REJECTED` 并保留审计；同城市同手机号随后可重新导入为新 ACTIVE 名单，再经过完整三要素匹配建立新档案，绝不复用旧档案或旧素材。
+9. 人工质检 `REJECTED` 时，旧名单转为 `INACTIVE/REJECTED` 并保留审计；同城市同手机号随后可重新导入为新 ACTIVE 名单，再经过完整的姓名、登录手机号、性别三项绑定建立新档案，绝不复用旧档案或旧素材。
 10. 删除申请生效后立即撤销素材访问签名；完成物理清除或不可逆匿名化后才转 `COMPLETED`。
 11. 原始归档包生成使用私有对象存储读写：worker 以唯一测试/任务键读取已确认素材，写入 AES-256 加密 ZIP，包内所有素材与清单均加密；密码不进入对象、日志或返回下载接口。真实 COS 验收须使用显式环境开关并在测试结束后删除源对象与结果对象。
 12. 所有九个必需槽位直传完成且已确认后，H5 才能提交采集。提交事务只创建一条自动质检任务；启用了 `avatar.face_identity` 时，同时创建 `FACE_IMAGE_1V1` 审计明细并将档案 `real_name_status` 置为 `PENDING`。自动质检 worker 优先在同一任务内原子领取该审计明细，在内存中解密名单姓名、身份证号和素材存储键，读取 `FACE_01`，调用腾讯云 `ImageRecognitionV2`，再继续素材质检；H5 不参与、也不接收这些明文。仅两步都通过才归档。
@@ -99,7 +99,7 @@
 | `GET /avatar/rosters/template` | 无 | **已实现（旧模板）**。当前模板为姓名、手机号、性别；待后端同步为姓名、身份证号、性别、手机号。 |
 | `POST /avatar/roster-batches/import` | `multipart file` | **已实现**。模板固定为姓名、身份证号、手机号、性别；逐行完成格式、同文件和同城市有效名单校验。完整身份证号只存密文、不可逆哈希及末四位，绝不回传 H5。 |
 | `GET /avatar/roster-members/{id}` | 无 | **已实现**。仅城市运营者以 `AVATAR_ROSTER_MANAGE` 读取本城市 `INACTIVE` 名单的一次编辑详情；返回姓名、身份证号、手机号、性别、版本和原批次编号。列表接口始终仅返回脱敏资料。 |
-| `PATCH /avatar/roster-members/{id}` | `name/idNumber/mobile/gender`，请求头 `If-Match-Version` | **已实现**。仅允许修改本城市 `INACTIVE` 名单；校验身份证号、手机号及城市内冲突，清空旧三要素回执并转为 `PENDING_IDENTITY`，返回原 `rosterBatchId` 和下一步 `RUN_IDENTITY_VERIFICATION`。操作写入访问审计。 |
+| `PATCH /avatar/roster-members/{id}` | `name/idNumber/mobile/gender`，请求头 `If-Match-Version` | **已实现**。仅允许修改本城市 `INACTIVE` 名单；校验身份证号、手机号及城市内冲突，清空旧实名核验回执并转为 `PENDING_IDENTITY`，返回原 `rosterBatchId` 和下一步 `RUN_IDENTITY_VERIFICATION`。操作写入访问审计。 |
 | `GET /avatar/roster-batches` | 无 | **已实现**。返回最近 100 个本城市导入批次。 |
 | `GET /avatar/roster-batches/{batchId}` | 无 | **已实现**。返回本城市批次统计、错误概要和处理状态。 |
 | `GET /avatar/roster-batches/{batchId}/errors` | 无 | **已实现**。下载仅含原始行号、错误代码、错误说明的 XLSX 回执。 |
@@ -126,7 +126,7 @@
 | `POST /avatar/quality-reviews/{reviewId}/decision` | `version`、`decision`、`reasonCode?`、`reason?` | **已实现**。`PASSED/REJECTED/RESHOOT_REQUIRED`；非通过必须填写原因码，决定、预览均审计。 |
 | `GET /avatar/deletion-requests` | `status`、分页 | 删除申请待办。 |
 | `POST /avatar/deletion-requests/{requestId}/decision` | `version`、`decision`、`retentionExceptionCode`、`reason` | 决定删除、拒绝或进入法定保留处理。 |
-| `POST /avatar/exports` | `exportType=ARCHIVE_PACKAGE`、`purposeCode`、筛选条件 | **已实现**。仅平台管理员；worker 读取本城市已归档且可访问的原始素材，生成 AES-256 加密 ZIP、受控写入私有对象存储，并写入逐档案纳入/跳过审计。无可用素材或存储异常时任务失败，不生成 Mock 包。 |
+| `POST /avatar/exports` | `exportType=ARCHIVE_PACKAGE`、`cityOrgId`、`purposeCode=COMPLIANCE`、`profileIds?` | **已实现**。仅平台管理员；城市组织和用途必填，城市组织必须为启用的 `CITY` 组织。worker 读取该城市已归档且可访问的原始素材，生成 AES-256 加密 ZIP、受控写入私有对象存储，并写入逐档案纳入/跳过审计。无可用素材或存储异常时任务失败，不生成 Mock 包。 |
 | `POST /avatar/exports/{id}/password/reveal` | 无 | **已实现**。仅已成功生成的归档包、仅平台管理员；密码只返回一次，并写审计。 |
 | `POST /avatar/exports/{id}/regenerate` | 无 | **已实现**。撤销旧包下载，创建替代归档任务；新任务完成后产生新的仅展示一次密码。 |
 
