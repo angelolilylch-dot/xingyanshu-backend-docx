@@ -75,7 +75,7 @@
 - H5 采集提交后的人脸本人一致性核验使用 `ImageRecognitionV2`，由自动质检 Worker 执行，不提供后台人工触发入口。
 - 环境变量共 6 个：`XINGYANSHU_FACEID_PROVIDER`、`XINGYANSHU_FACEID_SECRET_ID`、`XINGYANSHU_FACEID_SECRET_KEY`、`XINGYANSHU_FACEID_RSA_PUBLIC_KEY`、`XINGYANSHU_ROSTER_IDV_SECRET_ID`、`XINGYANSHU_ROSTER_IDV_SECRET_KEY`。两类腾讯云调用可复用同一对 SecretId/SecretKey 的值，但不得写入 YAML、Git、日志或接口响应。
 2. 同一名单人员只能绑定一个有效 `avatar_h5_account`；同一账户不得自动跨城市绑定，跨城市冲突返回 `AVATAR_ROSTER_CITY_CONFLICT`。
-3. 有效 `COLLECT_AND_ARCHIVE` 授权、三项名单绑定成功，二者同时满足才允许创建采集会话；名单的 Mock 实名核验由后台导入流程负责。
+3. 有效 `COLLECT_AND_ARCHIVE` 授权、三项名单绑定成功，二者同时满足才允许创建采集会话；名单实名核验由后台导入流程调用腾讯云二要素服务负责。
 4. 自动质检通过即直接归档；仅质量异常、抽检命中或风控命中时创建人工复核任务，且仅平台管理员可受控预览。
 5. 不采用永久保存：首期全部城市统一 `retention_days=365`，自档案首次归档时起算并固化至授权、档案和素材的 `retention_until`；到期自动进入清除或不可逆匿名化流程，授权撤回或删除申请可提前触发该流程。上线前须在个人信息保护影响评估和授权文本中明确处理必要性、留存规则及法定例外。
 6. 每一采集版本必须完整拥有 8 个合格照片槽位和 1 个合格朗读视频，才允许提交；体型资料可空。
@@ -111,7 +111,7 @@
 | `GET /avatar/registration-qrcodes` | 无 | **已实现**。查看最近 100 条本城市二维码及扫码统计。 |
 | `POST /avatar/registration-qrcodes/{qrcodeId}/pause` | 无 | **已实现**。暂停二维码。 |
 | `POST /avatar/registration-qrcodes/{qrcodeId}/resume` | 无 | **已实现**。恢复已暂停的城市长期二维码。 |
-| `GET /avatar/profiles` | 无 | **已实现**。查看最近 100 条本城市档案进度，仅返回档案号、状态和保存截止时间。 |
+| `GET /avatar/profiles` | `cityOrgId?` | **已实现**。城市运营者查看最近 100 条自身城市档案进度，并忽略传入的 `cityOrgId`；平台管理员必须传入已启用 `CITY` 组织的 `cityOrgId`，且具备 `AVATAR_PROGRESS_EXPORT` 或 `AVATAR_ARCHIVE_EXPORT`。仅返回脱敏进度、实名核验状态和保存截止时间。无城市返回 `VALIDATION_REQUIRED`，组织不是启用的城市组织返回 `CITY_ORG_INVALID`。 |
 | `POST /avatar/exports` | `exportType=PROGRESS_LIST`、筛选条件 | **已实现**。仅导出本城市去标识化进度清单；异步生成 CSV、文件 24 小时有效且单次下载。 |
 | `GET /avatar/exports` / `GET /avatar/exports/{id}` | 分页 / 无 | **已实现**。城市运营者仅看本城市任务；平台管理员可查看全量任务。 |
 
@@ -120,6 +120,7 @@
 | 接口 | 请求关键字段 | 返回/规则 |
 | --- | --- | --- |
 | `GET /avatar/quality-reviews/pending` | 无 | **已实现**。仅具备 `AVATAR_QUALITY_REVIEW` 权限的平台管理员查看最近 100 条待办。 |
+| `GET /avatar/profiles` | `cityOrgId` | **已实现**。平台管理员选择已启用的 `CITY` 组织后查看最近 100 条脱敏档案进度；未选择城市返回 `VALIDATION_REQUIRED`，失效或非城市组织返回 `CITY_ORG_INVALID`。 |
 | `POST /avatar/collection-sessions/{sessionId}/quality-reviews` | `reviewType=SAMPLE/RISK`、`reasonCode`、`reason?` | **已实现**。仅平台管理员可将已提交会话加入人工抽检/风险复核，并取消未执行自动质检任务。 |
 | `POST /avatar/quality-reviews/{reviewId}/previews` | 无 | **已实现**。签发素材级、绑定管理员、5 分钟有效且仅可使用一次的预览令牌；经后台受控流读取私有对象。 |
 | `GET /avatar/quality-previews/{token}` | 无 | **已实现**。消耗一次性预览令牌并返回素材流；前端应以带后台认证的请求读取，不缓存。 |
@@ -143,7 +144,7 @@
 | `POST /avatar/identity-verifications` | `verificationMethod=MOCK` | **仅测试辅助接口**。不再作为 H5 名单绑定前置条件；生产环境不注册 Mock 完成接口。 |
 | `POST /avatar/test/identity-verifications/{id}/complete` | `name`、`gender`、`idNumberLast4?` | **仅 test 环境**。用于单独验证 Mock 实名接口，不接受完整身份证号。 |
 | `GET /avatar/identity-verifications/latest` | 无 | **已实现**。返回本人最新 Mock 实名记录，不是绑定前置条件。 |
-| `POST /avatar/roster-binding/confirm` | `registrationCode`、`name`、`gender` | **已实现**。以姓名、登录手机号、性别三项匹配已通过后台 Mock 实名核验的导入名单；成功绑定，失败不暴露具体不一致项或他人名单，并返回完整运营电话。 |
+| `POST /avatar/roster-binding/confirm` | `registrationCode`、`name`、`gender` | **已实现**。以姓名、登录手机号、性别三项匹配已通过后台腾讯云二要素实名核验的导入名单；成功绑定，失败不暴露具体不一致项或他人名单，并返回完整运营电话。 |
 | `GET /avatar/consents/current` | 无 | 返回当前有效采集与入库协议版本、摘要和保存期限。 |
 | `POST /avatar/consents` | `consentType`、`agreementVersion`、`accepted=true` | 仅允许 `COLLECT_AND_ARCHIVE`；保存协议摘要和签署证据。 |
 | `POST /avatar/collection-sessions` | 无 | 创建/恢复当前采集版本；必须实名通过且授权有效。 |

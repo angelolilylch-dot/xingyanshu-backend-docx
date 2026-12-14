@@ -25,7 +25,7 @@ paths:
     post:
       tags: [名单]
       summary: 手动执行本批次待核验名单的实名核验
-      description: "仅 AVATAR_ROSTER_MANAGE 可调用；只处理 PENDING_IDENTITY，已核验通过或失败记录不重复核验。test 环境使用 Mock。"
+      description: "仅 AVATAR_ROSTER_MANAGE 可调用；只处理 PENDING_IDENTITY，已核验通过或失败记录不重复核验。使用腾讯云 IdCardVerification 对姓名、身份证号进行真实二要素核验。"
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses: {'200': {$ref: '#/components/responses/RosterIdentityRun'}, '400': {$ref: '#/components/responses/Envelope'}, '404': {$ref: '#/components/responses/Envelope'}, '503': {$ref: '#/components/responses/Envelope'}}
   /avatar/roster-batches/{id}/errors:
@@ -33,7 +33,17 @@ paths:
   /avatar/roster-members:
     get: {tags: [名单], summary: 查询本城市脱敏名单与建档状态, responses: {'200': {$ref: '#/components/responses/Envelope'}}}
   /avatar/profiles:
-    get: {tags: [档案], summary: 查询本城市脱敏档案进度, responses: {'200': {$ref: '#/components/responses/Envelope'}}}
+    get:
+      tags: [档案]
+      summary: 查询城市脱敏档案进度
+      description: "城市运营者只查询自身城市，传入 cityOrgId 也会被忽略；平台管理员必须传入已启用的 CITY 组织 cityOrgId，并具备 AVATAR_PROGRESS_EXPORT 或 AVATAR_ARCHIVE_EXPORT。"
+      parameters:
+        - name: cityOrgId
+          in: query
+          required: false
+          schema: {type: string}
+          description: "平台管理员必填；从 GET /admin/orgs/options 返回的 orgType=CITY 且 status=ACTIVE 项中选择。城市运营者传入时忽略。"
+      responses: {'200': {$ref: '#/components/responses/Envelope'}, '400': {$ref: '#/components/responses/Envelope'}, '403': {$ref: '#/components/responses/Envelope'}}
   /avatar/roster-members/{id}/sms-notifications:
     post: {tags: [建档提醒], summary: 发送建档提醒, parameters: [{$ref: '#/components/parameters/Id'}], requestBody: {content: {application/json: {schema: {$ref: '#/components/schemas/Notification'}}}}, responses: {'200': {$ref: '#/components/responses/Envelope'}}}
   /avatar/city-registration-config:
