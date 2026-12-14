@@ -20,6 +20,7 @@
 - Avatar H5 写接口已接入 MySQL 持久化幂等：相同键/请求重放首次结果，同键不同请求体返回 `IDEMPOTENCY_CONFLICT`；包括认证、授权、采集、上传凭证、素材确认、取消未确认上传、提交、补采、删除和体型资料。取消上传会立即释放 Redis 并发名额，10 分钟凭证过期仅作为异常退出兜底。
 - 错误响应统一支持 `message`、`data.reasonCode`、`data.action` 和 `fieldErrors`。名单导入错误回执会给出行号与具体字段原因；扫码本人绑定可明确显示姓名、手机号、性别、实名状态或与本人导入行关联的校验失败原因，不返回其他人员资料或完整身份证号。
 - `GET /avatar/profiles/me` 返回 `identityVerification`：`PENDING/PROCESSING` 对外文案为“等待本人核验”，并提供最近核验的统一原因、失败次数和是否允许重采；不下发姓名、身份证号、相似度或腾讯原始响应。城市档案进度列表同步返回实名核验状态与最近结果，便于后台查看排队、通过、未通过和异常。`GET /avatar/profiles` 对城市运营者固定查询自身城市；平台管理员必须传入已启用 `CITY` 组织的 `cityOrgId`，并具备 `AVATAR_PROGRESS_EXPORT` 或 `AVATAR_ARCHIVE_EXPORT`。
+- 导出相关的 `cityOrgId`、`profileIds`、`exportJobId` 及列表/详情中的全部业务 ID 统一按字符串契约传输；创建接口兼容历史数值输入，但前端不得将雪花 ID 转为 JavaScript `number`，以免精度丢失导致筛选或下载错误。
 - 城市运营者本城市去标识化进度 CSV 导出；
 - 平台管理员归档包导出申请、AES-256 加密 ZIP 生成、一次性密码展示、密码遗失后的撤销与重新生成。归档包申请必须指定已启用城市组织，且用途固定为 `COMPLIANCE`（合规审计）；不接收采集会话、原因码或原因说明。
 

@@ -83,7 +83,7 @@ paths:
   /avatar/exports/{id}/password/reveal:
     post: {tags: [导出], summary: 仅归档包显示一次密码, parameters: [{$ref: '#/components/parameters/Id'}], responses: {'200': {$ref: '#/components/responses/Envelope'}}}
   /avatar/exports/{id}/regenerate:
-    post: {tags: [导出], summary: 重生成归档包及其密码, parameters: [{$ref: '#/components/parameters/Id'}], responses: {'202': {$ref: '#/components/responses/Envelope'}}}
+    post: {tags: [导出], summary: 重生成归档包及其密码, parameters: [{$ref: '#/components/parameters/Id'}], responses: {'201': {$ref: '#/components/responses/Envelope'}}}
 components:
   securitySchemes: {AdminBearer: {type: http, scheme: bearer, bearerFormat: JWT}}
   parameters:
@@ -102,4 +102,4 @@ components:
     QualityQueue: {type: object, required: [reviewType, reasonCode], properties: {reviewType: {type: string, enum: [SAMPLE, RISK]}, reasonCode: {type: string}, reason: {type: string}}}
     QualityDecision: {type: object, required: [version, decision], properties: {version: {type: integer}, decision: {type: string, enum: [PASSED, REJECTED, RESHOOT_REQUIRED]}, reasonCode: {type: string}, reason: {type: string}}}
     DeletionDecision: {type: object, required: [decision], properties: {decision: {type: string, enum: [APPROVED, REJECTED, RETENTION_EXCEPTION]}, retentionExceptionCode: {type: string}, reason: {type: string}}}
-    ExportRequest: {type: object, required: [exportType], properties: {exportType: {type: string, enum: [PROGRESS_LIST, ARCHIVE_PACKAGE]}, cityOrgId: {type: string, description: "平台管理员创建归档包时必填；从 GET /admin/orgs/options 返回的 orgType=CITY 项中选择"}, purposeCode: {type: string, enum: [COMPLIANCE], description: "仅 ARCHIVE_PACKAGE 必填，固定为合规审计；不得使用自由输入"}, profileIds: {type: array, description: "可选。未传时导出所选城市全部已归档且有已确认素材的档案", items: {type: string}}}}
+    ExportRequest: {type: object, required: [exportType], properties: {exportType: {type: string, enum: [PROGRESS_LIST, ARCHIVE_PACKAGE]}, cityOrgId: {type: string, description: "平台管理员创建归档包时必填；从 GET /admin/orgs/options 返回的 orgType=CITY 项中选择。所有业务 ID 必须按字符串传递，禁止转换为 JavaScript Number。"}, purposeCode: {type: string, enum: [COMPLIANCE], description: "仅 ARCHIVE_PACKAGE 必填，固定为合规审计；不得使用自由输入"}, profileIds: {type: array, description: "可选。未传时导出所选城市全部已归档且有已确认素材的档案；数组元素必须是字符串 ID。", items: {type: string}}}}

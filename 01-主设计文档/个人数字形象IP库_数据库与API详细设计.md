@@ -127,7 +127,7 @@
 | `POST /avatar/quality-reviews/{reviewId}/decision` | `version`、`decision`、`reasonCode?`、`reason?` | **已实现**。`PASSED/REJECTED/RESHOOT_REQUIRED`；非通过必须填写原因码，决定、预览均审计。 |
 | `GET /avatar/deletion-requests` | `status`、分页 | 删除申请待办。 |
 | `POST /avatar/deletion-requests/{requestId}/decision` | `version`、`decision`、`retentionExceptionCode`、`reason` | 决定删除、拒绝或进入法定保留处理。 |
-| `POST /avatar/exports` | `exportType=ARCHIVE_PACKAGE`、`cityOrgId`、`purposeCode=COMPLIANCE`、`profileIds?` | **已实现**。仅平台管理员；城市组织和用途必填，城市组织必须为启用的 `CITY` 组织。worker 读取该城市已归档且可访问的原始素材，生成 AES-256 加密 ZIP、受控写入私有对象存储，并写入逐档案纳入/跳过审计。无可用素材或存储异常时任务失败，不生成 Mock 包。 |
+| `POST /avatar/exports` | `exportType=ARCHIVE_PACKAGE`、`cityOrgId`、`purposeCode=COMPLIANCE`、`profileIds?` | **已实现**。仅平台管理员；城市组织和用途必填，城市组织必须为启用的 `CITY` 组织。`cityOrgId` 与 `profileIds` 必须按十进制字符串传递；所有导出接口返回的业务 ID 也均为字符串，前端禁止转为 JavaScript Number。worker 读取该城市已归档且可访问的原始素材，生成 AES-256 加密 ZIP、受控写入私有对象存储，并写入逐档案纳入/跳过审计。无可用素材或存储异常时任务失败，不生成 Mock 包。 |
 | `POST /avatar/exports/{id}/password/reveal` | 无 | **已实现**。仅已成功生成的归档包、仅平台管理员；密码只返回一次，并写审计。 |
 | `POST /avatar/exports/{id}/regenerate` | 无 | **已实现**。撤销旧包下载，创建替代归档任务；新任务完成后产生新的仅展示一次密码。 |
 
