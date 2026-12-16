@@ -451,7 +451,7 @@ paths:
     patch:
       tags: [IP与方案]
       summary: 修改草稿或补充材料状态的 IP
-      description: DCI 代办仅可在创建 IP 时通过 dciAssistanceRequested 一并申请；本接口不接受该字段。
+      description: 待补充 SUPPLEMENT_REQUIRED 时支持修改本城市完整入库表单，包括 DCI 编号及文件、权属证明、素材包、视频、方案及分配。保存事务处理上一轮提交锁，成功后仍为待补充，版本加一。前端使用新版本调用 submit。主归属城市保持原城市。DCI 代办仅可在创建 IP 时通过 dciAssistanceRequested 一并申请；本接口不接受该字段。
       x-roles: [城市运营]
       x-state-precondition: DRAFT 或 SUPPLEMENT_REQUIRED，确权后主归属城市、权利人和绑定方案不可普通修改
       parameters: [ { name: ipId, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/IfMatchVersion' } ]
@@ -472,6 +472,7 @@ paths:
     post:
       tags: [IP与方案]
       summary: 提交 IP 至版权/合规审核
+      description: 资料有修改时先 PATCH 保存，使用保存返回的新版本提交。仅填写提交说明时直接提交 comment。成功后锁定本轮资料并进入 PENDING_COMPLIANCE，DCI 置为 UPLOADED 重新核验。权属退回时已 VERIFIED 的 DCI 可随说明直接重提，已 REJECTED 的 DCI 须先纠正保存。
       x-roles: [城市运营]
       x-idempotency: required
       parameters: [ { name: ipId, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/IfMatchVersion' } ]
@@ -491,7 +492,7 @@ paths:
     post:
       tags: [IP与方案]
       summary: 回填 DCI 代办取得的证书
-      description: 仅回填证书编号及文件，不修改已锁定的 IP、权属材料或素材包。
+      description: 回填证书编号及文件，待补充 SUPPLEMENT_REQUIRED 时支持更新已有证书。成功后 DCI 置为 UPLOADED、清理旧核验标记、版本加一，前端使用新版本提交。草稿状态仅允许首次回填证书。
       x-roles: [城市运营]
       x-idempotency: required
       parameters: [ { name: ipId, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/IfMatchVersion' } ]
