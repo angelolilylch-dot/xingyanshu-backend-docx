@@ -1376,6 +1376,7 @@ paths:
     get:
       tags: [文件、存证与运维]
       summary: 查询文件元数据
+      description: 上传者本人或 ADMIN_CONFIG_MANAGE 可读取上传成功且 ACTIVE 的文件。IP_REVIEW_COMPLIANCE 可读取其 IP 详情数据范围内绑定的封面、详情图、证书、权属证明、视频、评估报告、素材明细及 DCI 代办资料包，支持 ACTIVE 和 PENDING_REVIEW。兼具 IP_CREATE_CITY 时限本城市。无权访问返回 403，不可用返回 404。
       security: [ { bearerAuth: [] } ]
       parameters: [ { name: fileId, in: path, required: true, schema: { type: string } } ]
       responses: { '200': { $ref: '#/components/responses/Ok' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' } }
@@ -1383,6 +1384,7 @@ paths:
     post:
       tags: [文件、存证与运维]
       summary: 签发文件短期下载地址
+      description: 预览和下载沿用元数据接口的文件业务绑定权限检查。版权合规人员可获取其审核范围内 IP 相关文件的短期地址，返回 downloadURL 和 expiresAt，签发记录 FILE_DOWNLOAD_URL_ISSUED 审计。封面使用 coverFileId 调用本接口后将 downloadURL 作为图片地址。
       security: [ { bearerAuth: [] } ]
       parameters: [ { name: fileId, in: path, required: true, schema: { type: string } } ]
       responses: { '200': { $ref: '#/components/responses/Ok' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '502': { description: COS 签名下载地址生成失败 } }
